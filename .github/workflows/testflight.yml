@@ -1,4 +1,4 @@
-# Whoopcito: build upstream NOOP's iOS app (NOOPiOS + widgets + watch app) under our own bundle
+# Whoopcito: build upstream NOOP's iOS app (NOOPiOS + widgets) under our own bundle
 # IDs and upload it to TestFlight. Run from the Actions tab or: gh workflow run testflight.yml
 #
 # Also runs on every push to main that touches the iOS app (see the push filter below).
@@ -9,7 +9,7 @@
 #            IOS_BUNDLE_ID                            app bundle ID, e.g. dk.morenosoldev.whoopcito
 #
 # IOS_BUNDLE_ID is split into BUNDLE_ID_PREFIX (dk.morenosoldev) + app name (whoopcito); every
-# upstream "$(BUNDLE_ID_PREFIX).noop…" identifier (widgets, watch, App Group) is renamed to match.
+# upstream "$(BUNDLE_ID_PREFIX).noop…" identifier (widgets, App Group) is renamed to match.
 name: TestFlight
 
 on:
@@ -21,7 +21,6 @@ on:
     paths:
       - 'Strand/**'
       - 'StrandiOS*/**'
-      - 'NOOPWatch*/**'
       - 'Packages/**'
       - 'project.yml'
       - '.github/workflows/testflight.yml'
@@ -68,7 +67,7 @@ jobs:
           PREFIX="${BUNDLE_ID%.*}"
           APP="${BUNDLE_ID##*.}"
           printf 'BUNDLE_ID_PREFIX = %s\nDEVELOPMENT_TEAM = %s\n' "$PREFIX" "$TEAM_ID" > Config/BundleIdSecrets.xcconfig
-          # $(BUNDLE_ID_PREFIX).noop… → $(BUNDLE_ID_PREFIX).<app>… (app, widgets, watch, App Group)
+          # $(BUNDLE_ID_PREFIX).noop… → $(BUNDLE_ID_PREFIX).<app>… (app, widgets, App Group)
           sed -i '' "s/\$(BUNDLE_ID_PREFIX)\.noop/\$(BUNDLE_ID_PREFIX).$APP/g" project.yml
           grep -n 'BUNDLE_ID_PREFIX)\.\|CFBundleDisplayName' project.yml
 
@@ -103,14 +102,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)"
 
-      # Same as upstream's sideload .ipa: drop the watch app (it would need its own profiles) and
-      # ad-hoc sign app + widget with their HealthKit / App Group entitlements, so the export step's
+      # Same as upstream's sideload .ipa: ad-hoc sign app + widget with their HealthKit / App Group entitlements, so the export step's
       # cloud signing provisions those capabilities and re-signs for distribution.
       - name: Embed entitlements
         run: |
           APP=$(find "$RUNNER_TEMP/NOOP.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -type d | head -1)
           test -n "$APP" || { echo "::error::no .app in archive"; exit 1; }
-          rm -rf "$APP/Watch"
           Tools/prepare-ios-sideload-app.sh "$APP"
           codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -p -
 
