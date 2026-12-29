@@ -1289,7 +1289,7 @@ struct LiquidTodayView: View {
                 vitalRow(String(localized: "Resting heart rate"), unitText(rhr, "bpm"),
                          StrandPalette.metricRose, fracOver(rhr, 100), route: .metric("rhr"))
                 vitalRow(String(localized: "Breaths per minute"), unitText(resp, "rpm", decimals: 1),
-                         StrandPalette.accent, fracOver(resp, 24), route: .metric("resp_rate"))
+                         StrandPalette.metricCyan, fracOver(resp, 24), route: .metric("resp_rate"))
             }
         }
     }
