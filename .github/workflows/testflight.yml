@@ -83,6 +83,7 @@ jobs:
             -c "Add :signingStyle string automatic" \
             -c "Add :teamID string $TEAM_ID" \
             -c "Add :uploadSymbols bool true" \
+            -c "Add :iCloudContainerEnvironment string Production" \
             -c "Add :manageAppVersionAndBuildNumber bool false" \
             "$RUNNER_TEMP/ExportOptions.plist"
 

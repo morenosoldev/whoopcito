@@ -32,6 +32,29 @@ Package tests: `swift test` inside `Packages/<name>`.
 
 A push to `main` that changes the app uploads a build to TestFlight (`.github/workflows/testflight.yml`). The required secrets are listed at the top of that file.
 
+## Duo (Pulso, iOS)
+
+Pulso is for two people, and Duo is the one deliberate exception to keeping data on the device.
+
+- **What is shared:** your chosen name and your daily recovery, strain and sleep scores for today and
+  yesterday. Days already sent stay in your zone until you stop. Never raw heart rate, location or journal.
+- **How:** Apple CloudKit sharing. No server of ours, no third party, no analytics. Scores are stored in
+  CloudKit encrypted fields, and each person's data sits in their own iCloud private database.
+- **Consent:** off until you turn it on. Invites are limited to the people you invite. **Stop sharing**
+  deletes your shared data from iCloud.
+
+### Setup (once)
+
+Do these in order, and finish them before this is merged to `main`.
+
+1. [Apple Developer portal](https://developer.apple.com/account/resources): create the iCloud container
+   `iCloud.<IOS_BUNDLE_ID>`, then on the app ID `<IOS_BUNDLE_ID>` enable **iCloud** (CloudKit) and assign it.
+2. [CloudKit Console](https://icloud.developer.apple.com): open the container, Development environment,
+   **Import Schema**, and pick `cloudkit/schema.ckdb`.
+3. Still in Development, check that the record types list both `DuoDay` and `cloudkit.share`. Importing
+   `cloudkit.share` is untested. **If the import fails or that type is missing, stop: do not deploy.**
+4. **Deploy Schema Changes** to Production. TestFlight builds only use Production.
+
 ## Credits
 
 - [`ryanbr/noop`](https://github.com/ryanbr/noop), the project this is forked from

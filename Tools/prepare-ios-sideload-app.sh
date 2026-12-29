@@ -44,6 +44,14 @@ plutil -insert 'com\.apple\.developer\.healthkit\.access' -array "$APP_ENTITLEME
 plutil -insert 'com\.apple\.security\.application-groups' -array "$APP_ENTITLEMENTS"
 plutil -insert 'com\.apple\.security\.application-groups.0' -string "$APP_GROUP" "$APP_ENTITLEMENTS"
 
+# Duo's CloudKit container. TestFlight builds use the Production environment.
+CONTAINER=$(/usr/libexec/PlistBuddy -c 'Print :DuoContainerIdentifier' "$APP_INFO")
+plutil -insert 'com\.apple\.developer\.icloud-services' -array "$APP_ENTITLEMENTS"
+plutil -insert 'com\.apple\.developer\.icloud-services.0' -string CloudKit "$APP_ENTITLEMENTS"
+plutil -insert 'com\.apple\.developer\.icloud-container-identifiers' -array "$APP_ENTITLEMENTS"
+plutil -insert 'com\.apple\.developer\.icloud-container-identifiers.0' -string "$CONTAINER" "$APP_ENTITLEMENTS"
+plutil -insert 'com\.apple\.developer\.icloud-container-environment' -string Production "$APP_ENTITLEMENTS"
+
 plutil -create xml1 "$WIDGET_ENTITLEMENTS"
 plutil -insert 'com\.apple\.security\.application-groups' -array "$WIDGET_ENTITLEMENTS"
 plutil -insert 'com\.apple\.security\.application-groups.0' -string "$APP_GROUP" "$WIDGET_ENTITLEMENTS"
