@@ -307,6 +307,7 @@ struct JournalLogCard: View {
                     renaming = nil
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(StrandPalette.prominentTint)
             }
         }
         .padding(NoopMetrics.space4)

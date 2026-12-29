@@ -47,7 +47,7 @@ private struct WatchMetric: Identifiable {
         var accent: Color {
             switch self {
             case .great:        return StrandPalette.statusPositive
-            case .good:         return StrandPalette.accent
+            case .good:         return StrandPalette.statusPositive
             case .calibrating:  return StrandPalette.statusWarning
             case .unavailable:  return StrandPalette.textTertiary
             }

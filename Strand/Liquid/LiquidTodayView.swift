@@ -161,6 +161,8 @@ struct LiquidTodayView: View {
     // Custom liquid pull-to-refresh: a vessel that FILLS as you drag, releases into a refresh (replaces
     // the system spinner). Driven by the scroll's top overscroll offset.
     @State private var pullY: CGFloat = 0
+    /// True once content has scrolled up under the status bar.
+    @State private var scrolledUnderStatusBar = false
     @State private var refreshArmed = false
     @State private var refreshing = false
     @State private var pullHaptic = 0
@@ -425,6 +427,17 @@ struct LiquidTodayView: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         #endif
         .onPreferenceChange(PullOffsetKey.self) { handlePull($0) }
+        #if os(iOS)
+        // A zero-height strip whose background fills the status-bar safe area. Clear at rest so the
+        // sky still reaches the top edge.
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 0)
+                .background(StrandPalette.surfaceBase.opacity(scrolledUnderStatusBar ? 0.96 : 0),
+                            ignoresSafeAreaEdges: .top)
+                .allowsHitTesting(false)
+        }
+        #endif
         // The sky is a FIXED full-bleed backdrop drawn behind the scroll content, edge-to-edge under the
         // status bar. A ScrollView background does not scroll with the content, so pulling down never
         // moves the sky (the exact behaviour the scaffold uses on the classic Today).
@@ -530,6 +543,8 @@ struct LiquidTodayView: View {
     /// Arm the refresh once the pull passes the threshold; FIRE it when the finger releases (the pull
     /// springs back toward zero). Guarded so it can't double-fire or re-trigger mid-refresh.
     private func handlePull(_ y: CGFloat) {
+        let under = y < -20
+        if under != scrolledUnderStatusBar { scrolledUnderStatusBar = under }
         let nextPullY = max(0, y)
         // Normal upward scrolling keeps reporting negative offsets. Avoid invalidating the whole
         // dashboard for every such frame when the visible pull indicator is already at zero.
@@ -652,13 +667,12 @@ struct LiquidTodayView: View {
                 guard measured > 0, abs(measured - headerControlsWidth) > 0.5 else { return }
                 headerControlsWidth = measured
             }
-            // Subtle NOOP wordmark in the sky between header and hero. Perfectly centred (a letter row has
-            // no trailing tracking gap the way `Text(...).tracking()` does), with a tap easter egg.
+            // The Pulso lockup in the sky between header and hero.
             // #today-layout: the hero + Start-session row moved OUT of the scene into the reorderable
             // section block below. The wordmark's bottom pad (10) + the section VStack's 12 spacing keeps
             // the default hero-under-wordmark gap at the original 22.
-            LiquidWordmark()
-                .padding(.top, 30)
+            PulsoLockup(poseStill: poseStill)
+                .padding(.top, 22)
                 .padding(.bottom, 10)
         }
     }
@@ -705,7 +719,7 @@ struct LiquidTodayView: View {
             // Activity (`Repository.widgetAnchor`) and Android. Effort deliberately does NOT carry — it is
             // today's own accumulation, so yesterday's number would be a false statement, not a stale one.
             HeroScoreCell(label: String(localized: "Charge"), score: chargeDisplay.pct,
-                          tint: chargeDisplay.pct.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.chargeColor,
+                          tint: chargeTint,
                           animated: dataLoaded, onGuide: { guideSection = .charge },
                           detailRoute: .metric(HeroRingMetric.charge))
             // #45: the hero Effort must honour the user's Effort scale like every other Effort read-out.
@@ -995,7 +1009,7 @@ struct LiquidTodayView: View {
             RollingStepsAverageCard(day: selectedDayKey)
         case .stress:
             cardLink(.stress, title: card.title, sub: card.subtitle,
-                     value: stressText, tint: StrandPalette.accent, frac: fracOver(stress, 3))
+                     value: stressText, tint: StrandPalette.metricPurple, frac: fracOver(stress, 3))
         case .fitnessAge:
             cardLink(.metric("fitness_age"), title: card.title, sub: card.subtitle,
                      // Bound symbol as on the Health hero (#2173), so a floored reading does not read
@@ -1020,7 +1034,7 @@ struct LiquidTodayView: View {
         case .respiratory:
             cardLink(.metric("resp_rate"), title: card.title, sub: card.subtitle,
                      value: unitText(displayDay?.respRateBpm, card.unit, decimals: 1),
-                     tint: StrandPalette.accent, frac: fracOver(displayDay?.respRateBpm, 24))
+                     tint: StrandPalette.metricCyan, frac: fracOver(displayDay?.respRateBpm, 24))
         case .steps:
             // Route by the EXACT (key, source) the tile chose to display — measured my-whoop, imported
             // apple-health, or the my-whoop estimate — NOT by bare key (bare "steps" resolves to
@@ -1171,21 +1185,21 @@ struct LiquidTodayView: View {
                     if let word = readinessWord {
                         Text(word)
                             .font(StrandFont.caption.weight(.bold))
-                            .foregroundStyle(StrandPalette.chargeColor)
+                            .foregroundStyle(chargeTint)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 6)
-                            .background(Capsule().fill(StrandPalette.chargeColor.opacity(0.14))
-                                .overlay(Capsule().strokeBorder(StrandPalette.chargeColor.opacity(0.3), lineWidth: 1)))
+                            .background(Capsule().fill(chargeTint.opacity(0.14))
+                                .overlay(Capsule().strokeBorder(chargeTint.opacity(0.3), lineWidth: 1)))
                     }
                     HStack(spacing: 5) {
-                        Circle().fill(StrandPalette.chargeColor).frame(width: 6, height: 6)
+                        Circle().fill(chargeTint).frame(width: 6, height: 6)
                         Text(chargeDisplay.stateLabel)
                             .font(StrandFont.caption.weight(.bold))
-                            .foregroundStyle(StrandPalette.chargeColor)
+                            .foregroundStyle(chargeTint)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Capsule().strokeBorder(StrandPalette.chargeColor.opacity(0.3), lineWidth: 1))
+                    .background(Capsule().strokeBorder(chargeTint.opacity(0.3), lineWidth: 1))
                 }
                 .fixedSize(horizontal: true, vertical: false)   // pills keep their natural width — no "Calibrating" wrap
             }
@@ -1395,7 +1409,7 @@ struct LiquidTodayView: View {
             // hero are the same number, so a carry that reached only one of them would put two answers for
             // Charge on one screen. (#543: one prior row feeds every recovery-derived read-out.) Strain below
             // stays raw, matching the Effort hero, which correctly does not carry.
-            ktile(String(localized: "Recovery"), icon: keyMetricIcon(metric), intText(chargeDisplay.pct), "%", StrandPalette.chargeColor, frac(chargeDisplay.pct), key: HeroRingMetric.charge)
+            ktile(String(localized: "Recovery"), icon: keyMetricIcon(metric), intText(chargeDisplay.pct), "%", chargeTint, frac(chargeDisplay.pct), key: HeroRingMetric.charge)
         case .effort:
             // #492: Effort is a load index (0–100 NOOP / 0–21 WHOOP), NOT a percentage, and the unit was
             // wrong on either axis. Fixed on Android and in `TodayView` at the time; THIS view kept the old
@@ -1426,7 +1440,7 @@ struct LiquidTodayView: View {
                   caption: spo2CandidateValue != nil ? String(localized: "strap estimate (unverified)") : nil)
         case .respiratory:
             let resp = displayDay?.respRateBpm ?? vitalsDay?.respRateBpm ?? respDay?.respRateBpm
-            ktile(String(localized: "Respiratory"), icon: keyMetricIcon(metric), resp.map { String(format: "%.1f", locale: AppLanguage.activeLocale, $0) } ?? "—", "rpm", StrandPalette.accent, fracOver(resp, 24), key: "resp_rate")
+            ktile(String(localized: "Respiratory"), icon: keyMetricIcon(metric), resp.map { String(format: "%.1f", locale: AppLanguage.activeLocale, $0) } ?? "—", "rpm", StrandPalette.metricCyan, fracOver(resp, 24), key: "resp_rate")
         case .steps:
             ktile(String(localized: "Steps"), icon: keyMetricIcon(metric), stepsText, "", StrandPalette.chargeColor,
                   fracOver(stepCount, 10000), key: stepsDetailKey, detailMetric: stepsDetailMetric)
@@ -1491,16 +1505,13 @@ struct LiquidTodayView: View {
                 .foregroundStyle(StrandPalette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-            // Optional sub-value caveat (queue 11a): only ever set for an unvalidated candidate fallback
-            // (e.g. the SpO₂ strap estimate), so every other `ktile` call site — no `caption` argument —
-            // renders byte-identical to before this parameter existed.
-            if let caption {
-                Text(caption)
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            // The line is reserved even when empty so every tile has the same height and aligned bars.
+            Text(caption ?? " ")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityHidden(caption == nil)
             LiquidTube(frac: frac ?? 0, tint: tint, height: 9, animated: false,
                        showsHighlight: false, usesCleanFill: true)
             // #430 parity: DETAILED tiles grow the trend graph under the bar, tinted to the metric and
@@ -1523,7 +1534,7 @@ struct LiquidTodayView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: keyMetricsDetailed ? 154 : 116, alignment: .topLeading)
+        .frame(minHeight: keyMetricsDetailed ? 166 : 128, alignment: .topLeading)
         .background(NoopPanelSurface(tint: tint, cornerRadius: 18, surfaceOpacity: cardOpacity))
         // #430 parity: tap -> the metric's trend detail (the same Explore dossier its MetricRow pushes,
         // closure-based NavigationLink per #38). A metric with no catalog entry stays inert.
@@ -1549,7 +1560,7 @@ struct LiquidTodayView: View {
                     .buttonStyle(LiquidPressStyle())
             } else {
                 card {
-                    Text("No workouts yet")
+                    Text("No workouts yet. Light one up.")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1952,11 +1963,16 @@ struct LiquidTodayView: View {
         return labels.isEmpty ? nil : labels.joined(separator: " + ")
     }
 
+    /// The colour of today's Charge, shared by the hero ring, the pills and the Recovery tile.
+    private var chargeTint: Color {
+        chargeDisplay.pct.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.chargeColor
+    }
+
     private var readinessWord: String? {
         switch readiness.level {
         case .primed: return String(localized: "Push")
         case .balanced: return String(localized: "Maintain")
-        case .strained, .rundown: return String(localized: "Rest")
+        case .strained, .rundown: return String(localized: "Ease off")
         case .insufficient: return nil
         }
     }
@@ -1973,17 +1989,18 @@ struct LiquidTodayView: View {
             return String(localized: "No new nights from your strap for \(stale) days. Check it's connected and saving data.")
         }
         switch readiness.level {
-        case .primed: return String(localized: "You're primed. A hard session should land well today.")
-        case .balanced: return String(localized: "You're in a good spot for training.")
-        case .strained: return String(localized: "Signals are down a touch. Keep it easy today.")
-        case .rundown: return String(localized: "Several recovery signals are down. Prioritise rest today.")
+        case .primed: return String(localized: "Burning bright. A hard session should land well today.")
+        case .balanced: return String(localized: "Steady flame. You're in a good spot for training.")
+        case .strained: return String(localized: "Low flame today. Keep it easy.")
+        case .rundown: return String(localized: "Down to embers. Several recovery signals are low, so rest today.")
         case .insufficient: return String(localized: "Still learning your baseline. A few more nights and this fills in.")
         }
     }
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
-        return h < 12 ? String(localized: "Good morning")
+        return h < 5 ? String(localized: "Still up?")
+            : h < 12 ? String(localized: "Good morning")
             : h < 17 ? String(localized: "Good afternoon")
             : String(localized: "Good evening")
     }
@@ -2100,16 +2117,22 @@ struct LiquidTodayView: View {
         // Route through the shared formatter instead of hardcoding *21: a default (0–100) user was shown the
         // WHOOP-scaled number here while the hero + Workouts table showed 0–100, two numbers for one workout.
         return UnitFormatter.effortDisplay(s, scale: effortScale)
+            .replacingOccurrences(of: ".", with: AppLanguage.activeLocale.decimalSeparator ?? ".")
     }
 
     /// The Weight tile's display string + an honest caption ("from profile" only on the fallback).
     /// Always formatted through the shared `UnitFormatter` so the Imperial/Metric toggle reaches this
     /// tile. Mirrors the classic TodayView's `weightTile`.
     private func weightTile(_ appleWeightKg: Double?) -> (value: String, caption: String) {
-        if let kg = appleWeightKg {
-            return (UnitFormatter.massFromKilograms(kg, system: unitSystem), String(localized: "latest"))
+        // Match the decimal separator of the other tiles.
+        func mass(_ kg: Double) -> String {
+            UnitFormatter.massFromKilograms(kg, system: unitSystem)
+                .replacingOccurrences(of: ".", with: AppLanguage.activeLocale.decimalSeparator ?? ".")
         }
-        return (UnitFormatter.massFromKilograms(profile.weightKg, system: unitSystem), String(localized: "from profile"))
+        if let kg = appleWeightKg {
+            return (mass(kg), String(localized: "latest"))
+        }
+        return (mass(profile.weightKg), String(localized: "from profile"))
     }
 
     private func workoutSub(_ w: WorkoutRow) -> String {
@@ -2164,63 +2187,34 @@ private struct PullOffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-// MARK: - NOOP wordmark (centred, with a tap easter egg)
+// MARK: - Pulso lockup (flame + name)
 
-/// The subtle NOOP wordmark. Built as a row of letters (not `Text(...).tracking()`, which adds a
-/// trailing gap after the last glyph and pushes the word off-centre), so it sits DEAD centre. Tap it
-/// for a little easter egg: it plays one of several random one-shot animations — wiggle, shake, flip,
-/// spin, bounce, or a jelly squash — with a light haptic.
-private struct LiquidWordmark: View {
-    @State private var rot = 0.0      // z-rotation (wiggle / spin)
-    @State private var scaleX = 1.0   // horizontal scale (jelly squash)
-    @State private var scaleY = 1.0   // vertical scale (bounce / jelly)
-    @State private var dx = 0.0       // horizontal offset (shake)
-    @State private var flip = 0.0     // y-axis 3D flip
-    @State private var token = 0      // drives the tap haptic
+/// The flame and the name, centred between the header and the hero. A tap flares the flame once.
+private struct PulsoLockup: View {
+    let poseStill: Bool
+    @State private var flare = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(Array("Pulso".enumerated()), id: \.offset) { _, ch in
-                Text(String(ch))
-                    .font(StrandFont.rounded(16, weight: .bold))
-                    .foregroundStyle(StrandPalette.textTertiary)
-            }
+        HStack(spacing: 8) {
+            BrandMark(size: 30)
+                .scaleEffect(flare ? 1.25 : 1, anchor: .bottom)
+            Text(verbatim: "Pulso")
+                .font(StrandFont.rounded(18, weight: .bold))
+                .foregroundStyle(StrandPalette.textPrimary)
         }
         .shadow(color: .black.opacity(0.25), radius: 6, y: 1)
-        .rotationEffect(.degrees(rot))
-        .scaleEffect(x: scaleX, y: scaleY)
-        .offset(x: dx)
-        .rotation3DEffect(.degrees(flip), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
         .contentShape(Rectangle())
-        .onTapGesture { playRandomEgg() }
-        .liquidTapHaptic(trigger: token)
+        .onTapGesture {
+            StrandHaptic.light.play()
+            guard !poseStill else { return }
+            withAnimation(NoopMotion.value) { flare = true }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                withAnimation(NoopMotion.card) { flare = false }
+            }
+        }
         .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
-    }
-
-    /// The easter egg: one of several one-shot animations at random. The oscillating ones (wiggle/shake/
-    /// squash) kick the value to an extreme then let an under-damped spring settle it back through zero,
-    /// which reads as a natural wobble without hand-authored keyframes.
-    private func playRandomEgg() {
-        token &+= 1
-        switch Int.random(in: 0..<6) {
-        case 0: // wiggle
-            rot = -14
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.28)) { rot = 0 }
-        case 1: // shake
-            dx = -12
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.26)) { dx = 0 }
-        case 2: // flip
-            withAnimation(.easeInOut(duration: 0.6)) { flip += 360 }
-        case 3: // spin
-            withAnimation(.easeInOut(duration: 0.55)) { rot += 360 }
-        case 4: // bounce
-            scaleX = 1.28; scaleY = 1.28
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.42)) { scaleX = 1; scaleY = 1 }
-        default: // jelly (squash + stretch)
-            scaleX = 1.35; scaleY = 0.7
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.3)) { scaleX = 1; scaleY = 1 }
-        }
     }
 }
 

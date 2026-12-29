@@ -88,7 +88,8 @@ public extension View {
 /// `accent`/`accentHover`/`accentMuted`/`focusRing` accessors in `StrandPalette` branch on it. Mirror in
 /// Kotlin via `Palette.accentChoice` + `NoopPrefs.accentColor`/`accentCustomHex`.
 public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
-    case mint        // the brand default (#1068 NoopVisualStyle.mint world)
+    case ember       // the Pulso default, taken from the flame icon
+    case mint        // the earlier default (#1068 NoopVisualStyle.mint world)
     case whoopBlue   // the classic WHOOP link blue
     case custom      // a user-picked colour (hex stored separately)
 
@@ -101,17 +102,19 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
+        case .ember:     return String(localized: "Ember", bundle: .module)
         case .mint:      return String(localized: "Mint", bundle: .module)
         case .whoopBlue: return String(localized: "WHOOP Blue", bundle: .module)
         case .custom:    return String(localized: "Custom", bundle: .module)
         }
     }
 
-    public static func resolve(_ raw: String) -> AccentColor { AccentColor(rawValue: raw) ?? .mint }
+    public static func resolve(_ raw: String) -> AccentColor { AccentColor(rawValue: raw) ?? .ember }
 
     /// The chrome accent. `.custom` resolves the stored hex at read time.
     public var accent: Color {
         switch self {
+        case .ember:     return Color(light: "#C23E0A", dark: "#FF6A1F")
         case .mint:      return NoopVisualStyle.mint
         case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0")
         case .custom:    return Color(hex: StrandPalette.customAccentHex)
@@ -121,6 +124,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
     /// The brighter hover/pressed accent. For `.custom` it is the chosen colour lightened toward white.
     public var accentHover: Color {
         switch self {
+        case .ember:     return Color(light: "#E04E10", dark: "#FF8A3D")
         case .mint:      return NoopVisualStyle.mintGlow
         case .whoopBlue: return Color(light: "#3A6FC0", dark: "#8FBEEC")
         case .custom:    return AccentColor.lighten(StrandPalette.customAccentHex)
@@ -131,6 +135,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
     /// composites over whatever surface is behind it — the same 0.18 the mint world uses.
     public var accentMuted: Color {
         switch self {
+        case .ember:     return PulsoFlame.orange.opacity(0.18)
         case .mint:      return NoopVisualStyle.mintDeep.opacity(0.18)
         case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0").opacity(0.18)
         case .custom:    return Color(hex: StrandPalette.customAccentHex).opacity(0.18)
@@ -138,6 +143,23 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
     }
 
     public var focusRing: Color { accent }
+
+    /// Fill for system `.borderedProminent` buttons, which always draw a white label.
+    public var prominentTint: Color {
+        switch self {
+        case .ember:                      return Color(hex: "#C23E0A")
+        case .mint, .whoopBlue, .custom:  return accent
+        }
+    }
+
+    /// Text and icons drawn ON a solid accent fill. White on bright ember is hard to read, so ember
+    /// uses dark ink in Dark mode.
+    public var onAccent: Color {
+        switch self {
+        case .ember:                      return Color(light: "#FFFFFF", dark: "#1C080C")
+        case .mint, .whoopBlue, .custom:  return Color(hex: "#FFFFFF")
+        }
+    }
 
     /// Blend an sRGB hex toward white by `amount` (0…1) — the deterministic "hover" derivation for a
     /// custom accent, so a single picked colour still gets a sensible brighter pressed state.
@@ -166,7 +188,8 @@ public extension View {
 /// control simply resolves to `.custom`. Theme MODE (System/Light/Dark) is independent and never bundled.
 /// Twin of Kotlin `ThemePreset`.
 public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
-    case mint       // brand default: mint accent, Titanium charts, backdrop on, solid cards
+    case ember      // brand default: ember accent, Titanium charts, backdrop on, solid cards
+    case mint       // mint accent, Titanium charts, backdrop on, solid cards
     case ocean      // WHOOP-blue accent, Titanium charts, backdrop on, solid
     case classic    // WHOOP-blue accent, Classic throwback charts, backdrop on, solid
     case midnight   // mint accent, Titanium charts, backdrop OFF (plain canvas), solid
@@ -177,6 +200,7 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
+        case .ember:    return String(localized: "Ember", bundle: .module)
         case .mint:     return String(localized: "Mint", bundle: .module)
         case .ocean:    return String(localized: "Ocean", bundle: .module)
         case .classic:  return String(localized: "Classic", bundle: .module)
@@ -198,6 +222,7 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
 
     public var recipe: Recipe? {
         switch self {
+        case .ember:    return Recipe(accent: .ember,     chart: .titanium, backdrop: true,  cardOpacity: 100)
         case .mint:     return Recipe(accent: .mint,      chart: .titanium, backdrop: true,  cardOpacity: 100)
         case .ocean:    return Recipe(accent: .whoopBlue, chart: .titanium, backdrop: true,  cardOpacity: 100)
         case .classic:  return Recipe(accent: .whoopBlue, chart: .classic,  backdrop: true,  cardOpacity: 100)
@@ -210,7 +235,7 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
     /// The presets a user can pick (everything except the derived `.custom` sentinel).
     public static var selectable: [ThemePreset] { allCases.filter { $0 != .custom } }
 
-    public static func resolve(_ raw: String) -> ThemePreset { ThemePreset(rawValue: raw) ?? .mint }
+    public static func resolve(_ raw: String) -> ThemePreset { ThemePreset(rawValue: raw) ?? .ember }
 
     /// Which preset the live prefs correspond to, or `.custom` when none match.
     public static func matching(accent: AccentColor, chart: ChartStyle,

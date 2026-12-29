@@ -1,5 +1,18 @@
 import SwiftUI
 
+// MARK: - Flame colours
+
+/// The colours of the Pulso flame, matching the app icon.
+public enum PulsoFlame {
+    public static let red    = Color(hex: "#FF0844")
+    public static let orange = Color(hex: "#FF5B14")
+    public static let amber  = Color(hex: "#FFC23C")
+    public static let gold   = Color(hex: "#FFD86B")
+    public static let tongue = Color(hex: "#FF6A00")
+    public static let core   = Color(hex: "#FFF5C4")
+    public static let ash    = Color(hex: "#1C080C")
+}
+
 // MARK: - BrandMark
 //
 // The Pulso identity glyph, the same three-layer flame as the app icon, on a dark ember disc.
@@ -16,15 +29,15 @@ public struct BrandMark: View {
 
     public var body: some View {
         ZStack {
-            Circle().fill(Color(hex: "#1C080C"))
+            Circle().fill(PulsoFlame.ash)
             FlameLayer(part: .outer)
-                .fill(LinearGradient(colors: [Color(hex: "#FF0844"), Color(hex: "#FF5B14"), Color(hex: "#FFC23C")],
+                .fill(LinearGradient(colors: [PulsoFlame.red, PulsoFlame.orange, PulsoFlame.amber],
                                      startPoint: .bottom, endPoint: .top))
             FlameLayer(part: .inner)
-                .fill(LinearGradient(colors: [Color(hex: "#FF6A00"), Color(hex: "#FFD86B")],
+                .fill(LinearGradient(colors: [PulsoFlame.tongue, PulsoFlame.gold],
                                      startPoint: .bottom, endPoint: .top))
             FlameLayer(part: .core)
-                .fill(Color(hex: "#FFF5C4"))
+                .fill(PulsoFlame.core)
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
