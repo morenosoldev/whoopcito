@@ -201,9 +201,12 @@ struct RootTabView: View {
                 routedPillar = dest
                 router.requestedDestination = nil
             case .coach:
-                // Coach lives under More now, so a deep link presents it as a sheet. The master switch
-                // still applies: a brief notification tapped after Coach was turned off goes nowhere.
-                if coachEnabled { routedPillar = dest }
+                // Coach lives under More now, so a deep link opens it there. The master switch still
+                // applies: a brief notification tapped after Coach was turned off goes nowhere.
+                if coachEnabled {
+                    tabPaths[4] = NavigationPath([MoreDestination.coach])
+                    selectedTab = 4
+                }
                 router.requestedDestination = nil
             case .trends:
                 // Trends is a primary tab on iPhone (not a pillar sheet) — switch to it.

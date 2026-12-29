@@ -487,7 +487,9 @@ private struct iOSRootView: View {
             RootTabView(homeScreenQuickActionsEnabled:
                 demoBypass || (onboarded && acceptedTerms == Terms.currentVersion
                     && automaticLaunchSheetResolved))
-                .modifier(DuoLaunchPrompt(ready: duoPromptReady))
+            // Below onboarding and the Terms gate, above the tabs.
+            DuoLaunchPrompt(ready: duoPromptReady)
+                .zIndex(0.5)
             if !onboarded && !demoBypass {
                 OnboardingWizard(onFinished: {
                     onboarded = true

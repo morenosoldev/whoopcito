@@ -111,21 +111,28 @@ struct DuoTodayCard: View {
 
 /// Full-screen nudge every time the app is opened, until my own sharing is on. "Not now" always works:
 /// nothing is shared without a deliberate tap on the Duo tab.
-struct DuoLaunchPrompt: ViewModifier {
+struct DuoLaunchPrompt: View {
     /// False while onboarding, terms or What's New are still up.
     let ready: Bool
     @Environment(\.scenePhase) private var scenePhase
     @State private var presented = false
     @State private var offeredThisOpening = false
 
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: ready, initial: true) { _, _ in offer() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { offer() }
-                if phase == .background { offeredThisOpening = false }
+    /// A layer in the shell rather than a cover, so a sheet opened at launch (a Home Screen quick
+    /// action) still opens above it instead of competing with it.
+    var body: some View {
+        ZStack {
+            if presented {
+                prompt
+            } else {
+                Color.clear.allowsHitTesting(false)
             }
-            .fullScreenCover(isPresented: $presented) { prompt }
+        }
+        .onChange(of: ready, initial: true) { _, _ in offer() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { offer() }
+            if phase == .background { offeredThisOpening = false }
+        }
     }
 
     private func offer() {
