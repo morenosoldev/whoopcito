@@ -13,8 +13,8 @@ on:
     paths:
       - 'Packages/**'
       - '.github/workflows/swift-packages.yml'
-      # Mirror of the note in android.yml: package tests read the ANDROID oracles to catch a one-sided
-      # edit, and one reads Strand/Liquid/LiquidCore.swift. Editing only that side would otherwise skip
+      # Package tests read the JSON fixtures under android/, and one reads
+      # Strand/Liquid/LiquidCore.swift. Editing only those files would otherwise skip
       # the guard written for exactly that case. Keep in step with what the tests read.
       - 'android/app/src/test/resources/**'
       - 'Strand/Liquid/LiquidCore.swift'
@@ -23,8 +23,8 @@ on:
     paths:
       - 'Packages/**'
       - '.github/workflows/swift-packages.yml'
-      # Mirror of the note in android.yml: package tests read the ANDROID oracles to catch a one-sided
-      # edit, and one reads Strand/Liquid/LiquidCore.swift. Editing only that side would otherwise skip
+      # Package tests read the JSON fixtures under android/, and one reads
+      # Strand/Liquid/LiquidCore.swift. Editing only those files would otherwise skip
       # the guard written for exactly that case. Keep in step with what the tests read.
       - 'android/app/src/test/resources/**'
       - 'Strand/Liquid/LiquidCore.swift'
