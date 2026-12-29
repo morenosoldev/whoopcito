@@ -460,7 +460,7 @@ struct AddDeviceWizard: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .tint(StrandPalette.prominentTint)
                 .accessibilityLabel("Scan for \(typeTitle(type))")
             }
         }
@@ -618,7 +618,7 @@ struct AddDeviceWizard: View {
                 .padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent)
-        .tint(StrandPalette.accent)
+        .tint(StrandPalette.prominentTint)
         .disabled(!ouraConsented)
         .accessibilityHint("Continue to get your ring ready")
 
@@ -699,7 +699,7 @@ struct AddDeviceWizard: View {
                 .padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent)
-        .tint(StrandPalette.accent)
+        .tint(StrandPalette.prominentTint)
         .accessibilityLabel("Scan for your Oura ring")
     }
 
@@ -757,7 +757,7 @@ struct AddDeviceWizard: View {
                 .padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent)
-        .tint(StrandPalette.accent)
+        .tint(StrandPalette.prominentTint)
         .disabled(ouraKeyBytes == nil)
         .accessibilityLabel("Scan for your Oura ring")
 
@@ -856,7 +856,7 @@ struct AddDeviceWizard: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .tint(StrandPalette.prominentTint)
                 .accessibilityLabel("Connect to this ring")
                 Text("Both Pulso and the Oura app can use a ring you own by key, but only one can hold the Bluetooth link at a time.")
                     .font(StrandFont.footnote)
@@ -930,7 +930,7 @@ struct AddDeviceWizard: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .tint(StrandPalette.prominentTint)
                 .accessibilityLabel("Try again")
 
                 Button {
@@ -1139,7 +1139,7 @@ struct AddDeviceWizard: View {
 
             Button("Add") { askMakeActive = true }
                 .buttonStyle(.borderedProminent)
-                .tint(StrandPalette.accent)
+                .tint(StrandPalette.prominentTint)
                 .frame(maxWidth: .infinity)
                 .disabled(nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .padding(.top, 4)
@@ -1627,7 +1627,7 @@ private struct OuraPickList: View {
                     }
                     Button("Use file import") { onUseImport() }
                         .buttonStyle(.borderedProminent)
-                        .tint(StrandPalette.accent)
+                        .tint(StrandPalette.prominentTint)
                         .accessibilityLabel("Use file import for Oura")
                 }
                 .padding(16)

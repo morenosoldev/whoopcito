@@ -283,7 +283,7 @@ struct CoupledView: View {
     /// The readiness level's tint, the SAME mapping TodayView.readinessColor uses.
     private func readinessTint(_ l: ReadinessEngine.Level) -> Color {
         switch l {
-        case .primed:       return StrandPalette.accent
+        case .primed:       return StrandPalette.statusPositive
         case .balanced:     return StrandPalette.statusPositive
         case .strained:     return StrandPalette.statusWarning
         case .rundown:      return StrandPalette.metricRose

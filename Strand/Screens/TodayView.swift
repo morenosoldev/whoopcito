@@ -1362,7 +1362,7 @@ struct TodayView: View {
                 Button { router.requestQuickActions() } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(StrandPalette.goldDeepText)
+                        .foregroundStyle(StrandPalette.onAccent)
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(StrandPalette.accent))
                         .contentShape(Circle())
@@ -1917,7 +1917,7 @@ struct TodayView: View {
 
     private func readinessColor(_ l: ReadinessEngine.Level) -> Color {
         switch l {
-        case .primed:       return StrandPalette.accent
+        case .primed:       return StrandPalette.statusPositive
         case .balanced:     return StrandPalette.statusPositive
         case .strained:     return StrandPalette.statusWarning
         case .rundown:      return StrandPalette.metricRose
@@ -1927,7 +1927,7 @@ struct TodayView: View {
 
     private func flagColor(_ f: ReadinessEngine.Flag) -> Color {
         switch f {
-        case .good:    return StrandPalette.accent
+        case .good:    return StrandPalette.statusPositive
         case .neutral: return StrandPalette.textTertiary
         case .watch:   return StrandPalette.statusWarning
         case .bad:     return StrandPalette.metricRose
@@ -2668,7 +2668,7 @@ struct TodayView: View {
         case .vitality:    return StrandPalette.restColor
         case .hrv:         return StrandPalette.metricPurple
         case .restingHr:   return StrandPalette.metricRose
-        case .respiratory: return StrandPalette.accent
+        case .respiratory: return StrandPalette.metricCyan
         case .bloodOxygen: return StrandPalette.metricCyan
         case .skinTemp:    return StrandPalette.metricAmber
         case .sleep:       return StrandPalette.restColor
@@ -2990,7 +2990,7 @@ struct TodayView: View {
                           value: resp.map { String(format: "%.1f", locale: AppLanguage.activeLocale, $0) }
                               ?? (vd == nil ? latestString("resp_rate", decimals: 1) : "—"),
                           unit: "rpm",
-                          tint: StrandPalette.accent, route: .metric("resp_rate"))
+                          tint: StrandPalette.metricCyan, route: .metric("resp_rate"))
                 // ONE provenance footnote when a shown vital is a carried prior-day read (not today's),
                 // stamped with THAT row's date via the shared caption (which relabels a weeks-old carry to
                 // "Latest sleep", #779), so a prior read is never silently passed off as today.
@@ -3949,7 +3949,7 @@ struct TodayView: View {
                 accent: d?.recovery.map { StrandPalette.recoveryColor($0) }
                     ?? carried.map { StrandPalette.recoveryColor($0.value) } ?? StrandPalette.textPrimary,
                 sparkline: sparks["recovery"],
-                sparkColor: StrandPalette.accent
+                sparkColor: StrandPalette.metricCyan
             )
         case .effort:
             // Unscored TODAY → a short "building" hint instead of the "of N" axis caption, so a
@@ -4069,9 +4069,9 @@ struct TodayView: View {
                 // was empty), use the plain "rpm" caption, not carriedVital's empty "After tonight's sleep"
                 // state, so the caption matches the shown number (H10 mustn't mislabel a real value).
                 caption: (respValue != "—" && respCarry.value == "—") ? "rpm" : respCarry.caption,
-                accent: respValue == "—" ? StrandPalette.textPrimary : StrandPalette.accent,
+                accent: respValue == "—" ? StrandPalette.textPrimary : StrandPalette.metricCyan,
                 sparkline: sparks["resp_rate"],
-                sparkColor: StrandPalette.accent
+                sparkColor: StrandPalette.metricCyan
             )
         case .steps:
             // Prefer a REAL step count: the strap's own @57 counter (DailyMetric.steps, WHOOP 5/MG),
@@ -5675,7 +5675,7 @@ private struct StrapSyncRow: View {
                 HStack(alignment: .top, spacing: 10) {
                     SourceBadge("Strap sync",
                                 tint: live.lastSyncError != nil ? StrandPalette.statusWarning
-                                    : live.lastSyncedAt != nil ? StrandPalette.accent
+                                    : live.lastSyncedAt != nil ? StrandPalette.statusPositive
                                     : StrandPalette.textTertiary)
                     Spacer()
                     if let error = live.lastSyncError {
