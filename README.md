@@ -550,11 +550,14 @@ rule described elsewhere in this README.
 
 ### Setup (once)
 
+Do these in order, and finish them before this is merged to `main`.
+
 1. [Apple Developer portal](https://developer.apple.com/account/resources): create the iCloud container
    `iCloud.<IOS_BUNDLE_ID>`, then on the app ID `<IOS_BUNDLE_ID>` enable **iCloud** (CloudKit) and assign it.
 2. [CloudKit Console](https://icloud.developer.apple.com): open the container, Development environment,
    **Import Schema**, and pick `cloudkit/schema.ckdb`.
-3. Still in Development, check that the record types list both `DuoDay` and `cloudkit.share`.
+3. Still in Development, check that the record types list both `DuoDay` and `cloudkit.share`. Importing
+   `cloudkit.share` is untested. **If the import fails or that type is missing, stop: do not deploy.**
 4. **Deploy Schema Changes** to Production. TestFlight builds only use Production.
 
 ## Privacy

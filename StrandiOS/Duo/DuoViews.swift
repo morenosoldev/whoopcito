@@ -145,14 +145,16 @@ struct DuoView: View {
                             }
                         }
                     }
+                    .disabled(duo.busy)
                     Button("Stop sharing", role: .destructive) { confirmStop = true }
+                        .disabled(duo.busy)
                 } else {
                     NoopButton("Turn on sharing", systemImage: "flame.fill", fullWidth: true) {
                         duo.startSharing()
                     }
+                    .disabled(duo.busy)
                 }
             }
-            .disabled(duo.busy)
         }
     }
 
@@ -169,12 +171,12 @@ struct DuoView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     NoopButton("Join", kind: .secondary, fullWidth: true) { duo.accept(link: link) }
-                        .disabled(link.isEmpty)
+                        .disabled(link.isEmpty || duo.busy)
                 } else {
                     Button("Remove friend", role: .destructive) { confirmRemove = true }
+                        .disabled(duo.busy)
                 }
             }
-            .disabled(duo.busy)
         }
     }
 }

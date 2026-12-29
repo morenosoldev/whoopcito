@@ -133,7 +133,7 @@ final class DuoController: ObservableObject {
     /// The share for my zone, created on first use, for the system invite sheet. Invite-only: the link
     /// alone gives nobody access.
     func inviteShare() async -> (share: CKShare, container: CKContainer)? {
-        var prepared: (CKShare, CKContainer)?
+        var prepared: (share: CKShare, container: CKContainer)?
         await enqueue { controller in
             let db = try await controller.database(\.privateCloudDatabase)
             let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: controller.ownZoneID)
@@ -211,9 +211,9 @@ final class DuoController: ObservableObject {
                                   recordID: CKRecord.ID(recordName: "day-\(day.day)", zoneID: ownZoneID))
             record["day"] = day.day
             record.encryptedValues["name"] = name
-            record.encryptedValues["recovery"] = day.recovery.map(Int64.init)
-            record.encryptedValues["strain"] = day.strain.map(Int64.init)
-            record.encryptedValues["sleep"] = day.sleep.map(Int64.init)
+            record.encryptedValues["recovery"] = day.recovery.map { Int64($0) }
+            record.encryptedValues["strain"] = day.strain.map { Int64($0) }
+            record.encryptedValues["sleep"] = day.sleep.map { Int64($0) }
             return record
         }
         // `.allKeys` overwrites the day without fetching it first: this phone is the only writer.
@@ -241,9 +241,9 @@ final class DuoController: ObservableObject {
                 let record = try modification.get().record
                 guard record.recordType == Self.recordType, let day = record["day"] as? String else { continue }
                 days.append(DuoDay(day: day,
-                                   recovery: (record.encryptedValues["recovery"] as Int64?).map(Int.init),
-                                   strain: (record.encryptedValues["strain"] as Int64?).map(Int.init),
-                                   sleep: (record.encryptedValues["sleep"] as Int64?).map(Int.init)))
+                                   recovery: (record.encryptedValues["recovery"] as Int64?).map { Int($0) },
+                                   strain: (record.encryptedValues["strain"] as Int64?).map { Int($0) },
+                                   sleep: (record.encryptedValues["sleep"] as Int64?).map { Int($0) }))
                 if let modified = record.modificationDate, modified >= (updated ?? .distantPast) {
                     updated = modified
                     name = (record.encryptedValues["name"] as String?) ?? ""
