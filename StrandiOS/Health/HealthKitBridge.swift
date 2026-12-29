@@ -1205,6 +1205,8 @@ final class HealthKitBridge: ObservableObject {
         let anchor = Int(anchorDate.timeIntervalSince1970)
         let endDate = Date(timeIntervalSince1970: TimeInterval(nowTs))
 
+        // The read starts at `anchor`, not `fromTs`: the delete below clears from that midnight, so anything
+        // not rewritten from there is lost.
         // Nothing to write (4.0, or no offload yet) returns BEFORE the delete, so a store that failed to
         // open can't wipe what an earlier run wrote.
         // The tile's sleep context, minus manual-edit and recovered-boundary refinements it also applies.
@@ -1213,7 +1215,7 @@ final class HealthKitBridge: ObservableObject {
                          stages: AnalyticsEngine.decodeStages($0.stagesJSON), restingHR: $0.restingHr,
                          avgHRV: $0.avgHrv)
         }
-        let strapTicks = await repo.strapStepTicksByHour(anchor: anchor, from: fromTs, to: nowTs,
+        let strapTicks = await repo.strapStepTicksByHour(anchor: anchor, from: anchor, to: nowTs,
                                                          sleepSessions: sleepContexts)
         guard !strapTicks.isEmpty else { return }
 
@@ -1227,9 +1229,17 @@ final class HealthKitBridge: ObservableObject {
 
         let pred = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(from: HKSource.default()),
-            HKQuery.predicateForSamples(withStart: anchorDate, end: endDate.addingTimeInterval(60), options: []),
+            HKQuery.predicateForSamples(withStart: anchorDate, end: endDate.addingTimeInterval(60),
+                                        options: .strictStartDate),
         ])
-        _ = try? await store.deleteObjects(of: type, predicate: pred)
+        // A failed delete must abort the save: steps are summed, so saving on top of the old samples adds
+        // every hour again. HealthKit can refuse the delete on a locked phone, where write-back also runs.
+        // The next run that can delete rewrites the whole window.
+        do {
+            _ = try await store.deleteObjects(of: type, predicate: pred)
+        } catch let error as HKError where error.code == .errorNoData {
+            // Nothing of ours in the window yet.
+        }
 
         let samples = plan.map { hour -> HKQuantitySample in
             let start = Date(timeIntervalSince1970: TimeInterval(hour.ts))
