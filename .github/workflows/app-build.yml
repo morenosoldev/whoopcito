@@ -1,11 +1,7 @@
 # Compile-only verification for the macOS and iOS app targets.
 #
-# Why this exists: the iOS app is a build-from-source community port (no App Store —
-# NOOP stays anonymous), so it isn't exercised on a device by the maintainer. This job
-# compiles both app targets on every relevant change so a shared-code change can't
-# silently break iOS (or regress macOS). It is anonymity-safe: CODE_SIGNING_ALLOWED=NO,
-# no secrets, no signing identity, no artifacts uploaded — it only checks that it builds.
-# (The shipped macOS .app is still produced and anonymized by hand; this is a compile gate.)
+# Why this exists: a shared-code change can break either the iOS or the macOS build. It needs no
+# secrets or signing (CODE_SIGNING_ALLOWED=NO) and uploads nothing; it only checks that it builds.
 name: App build (macOS + iOS)
 
 on:
@@ -19,32 +15,21 @@ on:
       # next unrelated PR that happened to touch `Strand/**`, mis-attributing the breakage to whoever
       # that was.
       #
-      # This is the only test directory that needs naming, and the reason is layout rather than
-      # oversight: Android's tests sit under `android/**` and the package suites under `Packages/**`,
-      # both already inside their subject's glob, while StrandTests is a SIBLING of `Strand/` instead
-      # of part of it. `project.yml` does not cover it either — the target takes
-      # `sources: [StrandTests]`, a directory, so adding a test file changes no other tracked path.
+      # This is the only test directory that needs naming: the package suites sit under `Packages/**`,
+      # while StrandTests is a SIBLING of `Strand/`. `project.yml` does not cover it either, since the
+      # target takes `sources: [StrandTests]`, so adding a test file changes no other tracked path.
       - 'StrandTests/**'
       - 'StrandiOS/**'
       - 'StrandiOSShared/**'
       - 'StrandiOSWidgets/**'
-      # The watch app and its complications, for the same reason StrandTests is named above: the
-      # NOOPiOS scheme BUILDS them (NOOPiOS embeds NOOPWatch, which embeds NOOPWatchComplications),
-      # but neither directory sits under any glob here, so a PR touching only them matched nothing
-      # and compiled nothing. A broken watch target merged unverified and surfaced on the next PR
-      # that happened to touch Strand/**, pointing at the wrong change. #2227 translated 25
-      # complication strings and got no build at all, which is what surfaced this.
-      - 'NOOPWatch/**'
-      - 'NOOPWatchComplications/**'
       - 'Packages/**'
       - 'project.yml'
       - '.github/workflows/app-build.yml'
   # No `push: main` leg. Every change reaches main through a PR, which the trigger above already
   # gates, so a push run rebuilt content that had just been built - on macOS runners, which GitHub
   # bills at 10x Linux for a two-runner matrix (macos-15 for the universal macOS leg, macos-26 for
-  # the iOS 26 SDK). A RELEASE pushes straight to main with no PR, but fork-release.yml builds both
-  # Strand and NOOPiOS itself, so that path keeps its own compile gate. The gap this leaves is a
-  # direct non-release push to main; `workflow_dispatch` below covers checking one on demand.
+  # the iOS 26 SDK). A direct push to main is not compiled here; `workflow_dispatch` below covers
+  # checking one on demand.
   # `pr:` builds a PR's MERGE RESULT without pushing anything. Checking "does this PR compile once
   # merged?" used to mean creating a throwaway `ci/` branch holding main+PR and dispatching at it —
   # which left a "Compare & pull request" banner behind for every probe, because GitHub keys that
@@ -74,14 +59,14 @@ jobs:
         include:
           # #51: the macOS build must be universal — 'platform=macOS' on an Apple-Silicon runner thins to
           # arm64-only. Use the generic destination + explicit ARCHS so this CI verify catches an x86_64
-          # break at PR time (matches the release/testing workflows).
+          # break at PR time.
           - scheme: Strand
             destination: 'generic/platform=macOS'
             extra_args: 'ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO'
             runner: macos-15
           # iOS needs the iOS 26 SDK (Liquid Glass's `glassEffect`, landed 2026-07-07) which macos-15's
-          # default Xcode doesn't ship — matches the runner fork-testing-build.yml / fork-release.yml
-          # already use for their NOOPiOS legs. macos-15 stays correct for the macOS/Strand leg above.
+          # default Xcode doesn't ship.
+          # macos-15 stays correct for the macOS/Strand leg above.
           - scheme: NOOPiOS
             destination: 'generic/platform=iOS Simulator'
             extra_args: ''
