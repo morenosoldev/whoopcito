@@ -73,20 +73,95 @@ private struct DuoColumn: View {
     }
 }
 
-/// The card on Today. Renders nothing until a friend is connected.
+/// The card at the top of Today. Always there: it either shows us both or says what is missing.
 struct DuoTodayCard: View {
     @ObservedObject private var duo = DuoController.shared
 
     var body: some View {
-        if let friend = duo.friend {
-            NoopCard {
-                DuoScores(mine: duo.mine, friend: friend)
+        NoopCard(tint: StrandPalette.strain066) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Duo", systemImage: "flame.fill")
+                    .font(StrandFont.title2)
+                    .foregroundStyle(StrandPalette.strain100)
+                if let friend = duo.friend {
+                    DuoScores(mine: duo.mine, friend: friend)
+                    if !duo.sharing {
+                        Text("Your friend can't see your scores yet.")
+                            .font(StrandFont.subhead)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                        NoopButton("Share mine", systemImage: "flame.fill", fullWidth: true, action: open)
+                    }
+                } else if duo.sharing {
+                    Text("Waiting for your friend's invite.")
+                        .font(StrandFont.subhead)
+                        .foregroundStyle(StrandPalette.textSecondary)
+                    NoopButton("Open Duo", kind: .secondary, fullWidth: true, action: open)
+                } else {
+                    Text("Do this together. Your friend can't see how you're doing until you join.")
+                        .font(StrandFont.body)
+                        .foregroundStyle(StrandPalette.textPrimary)
+                    NoopButton("Set up Duo", systemImage: "flame.fill", fullWidth: true, action: open)
+                }
             }
         }
     }
+
+    private func open() { duo.openRequests.send() }
 }
 
-/// More → Duo: turn sharing on and off, invite, join and remove.
+/// Full-screen nudge every time the app is opened, until my own sharing is on. "Not now" always works:
+/// nothing is shared without a deliberate tap on the Duo tab.
+struct DuoLaunchPrompt: ViewModifier {
+    /// False while onboarding, terms or What's New are still up.
+    let ready: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var presented = false
+    @State private var offeredThisOpening = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: ready, initial: true) { _, _ in offer() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { offer() }
+                if phase == .background { offeredThisOpening = false }
+            }
+            .fullScreenCover(isPresented: $presented) { prompt }
+    }
+
+    private func offer() {
+        guard ready, !offeredThisOpening, !DuoController.shared.sharing else { return }
+        offeredThisOpening = true
+        presented = true
+    }
+
+    private var prompt: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "flame.fill")
+                .font(StrandFont.display())
+                .foregroundStyle(StrandPalette.strain100)
+                .accessibilityHidden(true)
+            Text("Do this together")
+                .font(StrandFont.title1)
+                .foregroundStyle(StrandPalette.textPrimary)
+            Text("Turn on Duo so you and your friend can see each other's recovery, strain and sleep.")
+                .font(StrandFont.body)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .multilineTextAlignment(.center)
+            Spacer()
+            NoopButton("Set up Duo", systemImage: "flame.fill", fullWidth: true) {
+                presented = false
+                DuoController.shared.openRequests.send()
+            }
+            NoopButton("Not now", kind: .tertiary, fullWidth: true) { presented = false }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StrandPalette.surfaceBase.ignoresSafeArea())
+    }
+}
+
+/// The Duo tab: turn sharing on and off, invite, join and remove.
 struct DuoView: View {
     @ObservedObject private var duo = DuoController.shared
     @AppStorage(DuoController.nameKey) private var name = ""

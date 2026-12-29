@@ -487,6 +487,7 @@ private struct iOSRootView: View {
             RootTabView(homeScreenQuickActionsEnabled:
                 demoBypass || (onboarded && acceptedTerms == Terms.currentVersion
                     && automaticLaunchSheetResolved))
+                .modifier(DuoLaunchPrompt(ready: duoPromptReady))
             if !onboarded && !demoBypass {
                 OnboardingWizard(onFinished: {
                     onboarded = true
@@ -538,6 +539,11 @@ private struct iOSRootView: View {
             }
         }
         .onChange(of: acceptedTerms) { _, _ in showWhatsNewIfDue() }
+    }
+
+    /// The Duo prompt waits for every first-run gate, and stays out of screenshot runs.
+    private var duoPromptReady: Bool {
+        !demoBypass && onboarded && acceptedTerms == Terms.currentVersion && automaticLaunchSheetResolved
     }
 
     /// DEBUG: launched with --demo-seed, skip the first-run gates (onboarding / terms / What's New) so the

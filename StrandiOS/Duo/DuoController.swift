@@ -35,6 +35,9 @@ final class DuoController: ObservableObject {
     @Published private(set) var busy = false
     @Published var errorMessage: String?
 
+    /// Asks the shell to show the Duo tab.
+    let openRequests = PassthroughSubject<Void, Never>()
+
     private weak var model: AppModel?
     private var subscriptions = Set<AnyCancellable>()
     private var tail: Task<Void, Never>?
