@@ -7,7 +7,6 @@
 #   secrets  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect API key (Admin role)
 #   vars     APPLE_TEAM_ID                            developer team ID
 #            IOS_BUNDLE_ID                            app bundle ID, e.g. dk.morenosoldev.whoopcito
-#            IOS_DISPLAY_NAME (optional)              home-screen name, default "Whoopcito"
 #
 # IOS_BUNDLE_ID is split into BUNDLE_ID_PREFIX (dk.morenosoldev) + app name (whoopcito); every
 # upstream "$(BUNDLE_ID_PREFIX).noop…" identifier (widgets, watch, App Group) is renamed to match.
@@ -43,7 +42,6 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
-      DISPLAY_NAME: ${{ vars.IOS_DISPLAY_NAME || 'Whoopcito' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -72,7 +70,6 @@ jobs:
           printf 'BUNDLE_ID_PREFIX = %s\nDEVELOPMENT_TEAM = %s\n' "$PREFIX" "$TEAM_ID" > Config/BundleIdSecrets.xcconfig
           # $(BUNDLE_ID_PREFIX).noop… → $(BUNDLE_ID_PREFIX).<app>… (app, widgets, watch, App Group)
           sed -i '' "s/\$(BUNDLE_ID_PREFIX)\.noop/\$(BUNDLE_ID_PREFIX).$APP/g" project.yml
-          sed -i '' "s/CFBundleDisplayName: NOOP\$/CFBundleDisplayName: \"$DISPLAY_NAME\"/" project.yml
           grep -n 'BUNDLE_ID_PREFIX)\.\|CFBundleDisplayName' project.yml
 
           # Upstream build number + run number keeps every upload unique within a version.

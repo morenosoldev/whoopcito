@@ -1,25 +1,9 @@
 import SwiftUI
 
-// MARK: - BrandMark — the NOOP logo mark (Titanium & Gold)
+// MARK: - BrandMark
 //
-// The app's identity glyph, rendered natively for use as a hero on onboarding,
-// "about", and empty states. Per the design handoff ("Engraved" app-icon
-// direction + the brand glyph spec):
-//
-//   • a circular DEEP-NAVY tile (Circle filled with the navy ramp, a faint top
-//     sheen, and a 1px hairline rim), over which sits
-//   • an OPEN GOLD recovery ring — an ~80% arc starting at 12 o'clock (-90°) and
-//     sweeping clockwise, stroked with the gold ramp and round-capped (a THICK
-//     stroke to match the app icon), and
-//   • a solid GOLD CORE DOT centred ("on-device core").
-//
-// Gold-on-navy, matching the app icon (the maintainer's brand direction, 2026-06-15).
-//
-// It reads as the "O" in NOOP and as a small echo of the hero recovery ring.
-// CLEAN and flat by design: no bloom, no shadow, no glow — the titanium does the
-// depth via its gradient + sheen, the gold ring does the accent. Everything is
-// driven off a single `size`, so the mark stays crisp from a 28pt list avatar up
-// to a 120pt onboarding hero.
+// The Pulso identity glyph, the same three-layer flame as the app icon, on a dark ember disc.
+// Everything scales from `size`.
 
 public struct BrandMark: View {
 
@@ -30,90 +14,65 @@ public struct BrandMark: View {
         self.size = size
     }
 
-    // The open ring sweeps ~80% of a full turn (≈291° of 364, per the logo spec),
-    // starting at 12 o'clock and going clockwise — the same orientation as the
-    // hero recovery ring, so the two read as one family.
-    private let openFraction: Double = 0.80
-    private var startAngle: Angle { .degrees(-90) }
-
-    // Proportions derived from `size` so the mark is resolution-independent.
-    private var ringInset: CGFloat { size * 0.20 }          // tile edge → ring band
-    private var ringWidth: CGFloat { size * 0.13 }          // THICK gold stroke (matches the icon)
-    private var ringDiameter: CGFloat { size - ringInset * 2 }
-    private var coreDiameter: CGFloat { size * 0.18 }       // centre core dot
-    private var rimWidth: CGFloat { max(1, size * 0.008) }  // ~1px hairline rim
-
     public var body: some View {
         ZStack {
-            navyTile
-            goldRing
-            coreDot
+            Circle().fill(Color(hex: "#1C080C"))
+            FlameLayer(part: .outer)
+                .fill(LinearGradient(colors: [Color(hex: "#FF0844"), Color(hex: "#FF5B14"), Color(hex: "#FFC23C")],
+                                     startPoint: .bottom, endPoint: .top))
+            FlameLayer(part: .inner)
+                .fill(LinearGradient(colors: [Color(hex: "#FF6A00"), Color(hex: "#FFD86B")],
+                                     startPoint: .bottom, endPoint: .top))
+            FlameLayer(part: .core)
+                .fill(Color(hex: "#FFF5C4"))
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("NOOP"))
+        .accessibilityLabel(Text("Pulso"))
         .accessibilityAddTraits(.isImage)
     }
+}
 
-    // MARK: Deep-navy tile
+/// One layer of the flame, drawn in the icon artwork's 1024-point space and inset to sit inside the disc.
+private struct FlameLayer: Shape {
+    enum Part { case outer, inner, core }
+    let part: Part
 
-    /// The navy disc the gold mark sits on — a deep-navy vertical ramp (lifted at
-    /// the top, deeper at the bottom) with a faint cool top sheen and a soft
-    /// hairline rim, matching the app icon. No shadow — flat and clean.
-    private var navyTile: some View {
-        Circle()
-            .fill(
-                LinearGradient(
-                    colors: [Color(hex: "#1A1E24"), Color(hex: "#0E1116")],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            // Faint cool top sheen — a soft light catch across the upper third (flat, no bloom).
-            .overlay(
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: "#2A2F37").opacity(0.5), .clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-                    .opacity(0.6)
-            )
-            // 1px hairline rim so the disc reads cleanly on the navy canvas.
-            .overlay(
-                Circle().strokeBorder(StrandPalette.hairline, lineWidth: rimWidth)
-            )
-    }
-
-    // MARK: Open gold recovery ring
-
-    /// The open ~80% gold arc — round-capped, stroked with the gold ramp via an
-    /// AngularGradient so the metal shifts along the sweep (light → gold → deep),
-    /// matching how the hero recovery ring fills.
-    private var goldRing: some View {
-        RecoveryArc(
-            startAngle: startAngle,
-            spanDegrees: 360 * openFraction,
-            fraction: 1,
-            lineWidth: ringWidth
-        )
-        .stroke(
-            StrandPalette.chargeColor,
-            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
-        )
-        .frame(width: ringDiameter, height: ringDiameter)
-    }
-
-    // MARK: Solid gold core
-
-    /// The "on-device core" — a solid gold dot at the exact centre, completing the
-    /// open-ring + core-dot lock-up.
-    private var coreDot: some View {
-        Circle()
-            .fill(Color.white)
-            .frame(width: coreDiameter, height: coreDiameter)
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 1024 * 0.82
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.midX + (x - 512) * scale, y: rect.midY + (y - 515) * scale)
+        }
+        var path = Path()
+        func curve(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat, _ x: CGFloat, _ y: CGFloat) {
+            path.addCurve(to: p(x, y), control1: p(a, b), control2: p(c, d))
+        }
+        switch part {
+        case .outer:
+            path.move(to: p(560, 100))
+            curve(570, 270, 820, 390, 820, 630)
+            curve(820, 810, 680, 930, 512, 930)
+            curve(340, 930, 204, 810, 204, 630)
+            curve(204, 500, 270, 400, 360, 320)
+            curve(355, 420, 390, 480, 450, 500)
+            curve(400, 330, 450, 190, 560, 100)
+        case .inner:
+            path.move(to: p(545, 450))
+            curve(560, 560, 680, 610, 680, 735)
+            curve(680, 835, 605, 895, 515, 895)
+            curve(420, 895, 350, 830, 350, 740)
+            curve(350, 660, 390, 610, 440, 570)
+            curve(440, 630, 465, 665, 500, 675)
+            curve(475, 590, 490, 510, 545, 450)
+        case .core:
+            path.move(to: p(525, 660))
+            curve(545, 725, 605, 755, 605, 815)
+            curve(605, 865, 565, 895, 515, 895)
+            curve(465, 895, 425, 862, 425, 815)
+            curve(425, 765, 500, 735, 525, 660)
+        }
+        path.closeSubpath()
+        return path
     }
 }
 
