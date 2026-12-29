@@ -1359,12 +1359,14 @@ final class Repository: ObservableObject {
     }
 
     /// Raw strap step TICKS per hour over `[from, to]`, keyed by hour-start ts on the grid `anchor + k * 3600`
-    /// (so the caller can match HealthKit's local-midnight-anchored hourly buckets). Read in 24 h chunks
-    /// because `stepSamples` is capped and a 14-day 1 Hz window would overrun it; within a chunk the FIRST id
-    /// with a countable window wins and ids are never merged, exactly as in `strapStepTicks`. The one
-    /// increment that straddles a chunk edge is dropped, which can only undercount. Empty when no strap
-    /// counter covers the window (a WHOOP 4.0, or a 5/MG that hasn't offloaded it yet).
-    func strapStepTicksByHour(anchor: Int, from: Int, to: Int) async -> [Int: Int] {
+    /// (so the caller can match HealthKit's local-midnight-anchored hourly buckets). Counted with the same
+    /// sleep-aware rules as the Today steps tile (`SleepAwareStepCounter`, given `sleepSessions`), so Health
+    /// and the tile reject the same isolated in-bed motion. Read in 24 h chunks because `stepSamples` is
+    /// capped and a 14-day 1 Hz window would overrun it; within a chunk the FIRST id with a countable
+    /// window wins and ids are never merged, exactly as in `strapStepTicks`. The one increment that
+    /// straddles a chunk edge is dropped, which can only undercount. Empty when no strap counter covers the
+    /// window (a WHOOP 4.0, or a 5/MG that hasn't offloaded it yet).
+    func strapStepTicksByHour(anchor: Int, from: Int, to: Int, sleepSessions: [SleepSession]) async -> [Int: Int] {
         guard let store = await ensureStore() else { return [:] }
         var byHour: [Int: Int] = [:]
         var lo = from
@@ -1372,7 +1374,13 @@ final class Repository: ObservableObject {
             let hi = min(lo + 86_400, to)
             for id in importedReadIds {   // active strap FIRST
                 let samples = (try? await store.stepSamples(deviceId: id, from: lo, to: hi, limit: 200_000)) ?? []
-                let ticks = StepsCounter.ticksPerBucket(samples, anchor: anchor, bucketSeconds: 3600)
+                let accumulator = SleepAwareStepCounter.Accumulator(
+                    sleepSessions: sleepSessions,
+                    hasActivityClasses: samples.contains { $0.activityClass != nil },
+                    bucketAnchor: anchor, bucketSeconds: 3600)
+                accumulator.acceptPage(samples)
+                _ = accumulator.finish()
+                let ticks = accumulator.acceptedTicksByBucket
                 if !ticks.isEmpty {
                     for (hour, n) in ticks { byHour[hour, default: 0] += n }
                     break

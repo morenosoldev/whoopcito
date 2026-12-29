@@ -60,31 +60,4 @@ public enum StepsCounter {
         }
         return total > 0 ? total : nil
     }
-
-    /// `stepsInWindow`, split over fixed-width time buckets: each retained increment is attributed to the
-    /// bucket holding the LATER sample's `ts`, so the buckets sum to exactly `stepsInWindow(samples) ?? 0`.
-    /// Buckets sit on the grid `anchor + k * bucketSeconds` (`k` may be negative); only buckets that
-    /// received at least one tick appear. The keys are bucket start timestamps. Applies the same
-    /// activity-class and plausibility rules as `stepsInWindow` by calling the same helpers.
-    ///
-    /// Swift-only: feeds the Apple Health step write-back, which has no Android twin (Health Connect's
-    /// writer deliberately skips steps, #528).
-    public static func ticksPerBucket(_ samples: [StepSample], anchor: Int, bucketSeconds: Int) -> [Int: Int] {
-        guard bucketSeconds > 0 else { return [:] }
-        let sorted = samples.sorted { $0.ts < $1.ts }
-        if sorted.count < 2 { return [:] }
-        let hasActivityClasses = hasActivityClasses(sorted)
-        var buckets: [Int: Int] = [:]
-        for i in 1..<sorted.count {
-            let delta = (sorted[i].counter - sorted[i - 1].counter) & 0xFFFF
-            guard shouldCountDelta(activityClass: sorted[i].activityClass, hasActivityClasses: hasActivityClasses),
-                  isPlausibleDelta(previousTs: sorted[i - 1].ts, currentTs: sorted[i].ts, delta: delta)
-            else { continue }
-            let rel = sorted[i].ts - anchor
-            // Floored division, so a sample before the anchor lands in the bucket below it.
-            let k = rel >= 0 ? rel / bucketSeconds : -((-rel + bucketSeconds - 1) / bucketSeconds)
-            buckets[anchor + k * bucketSeconds, default: 0] += delta
-        }
-        return buckets
-    }
 }

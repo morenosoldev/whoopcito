@@ -48,10 +48,32 @@ public enum SleepAwareStepCounter {
         private var gravityAvailable = 0, auxAvailable = 0
         private var pending: [(ts: Int, ticks: Int)] = []
         private var finished = false
+        private let bucketAnchor: Int
+        private let bucketSeconds: Int
+        private var buckets: [Int: Int] = [:]
 
-        public init(sleepSessions: [SleepSession], hasActivityClasses: Bool) {
+        /// `bucketSeconds > 0` also records every ACCEPTED tick against the bucket holding its sample's
+        /// `ts` (grid `bucketAnchor + k * bucketSeconds`), readable from `acceptedTicksByBucket`. Off by
+        /// default; it never changes what is accepted or `finish()`'s totals. Swift-only so far (feeds the
+        /// Apple Health step write-back); the Kotlin twin has no buckets.
+        public init(sleepSessions: [SleepSession], hasActivityClasses: Bool,
+                    bucketAnchor: Int = 0, bucketSeconds: Int = 0) {
             sessions = sleepSessions.sorted { $0.start < $1.start }
             hasClasses = hasActivityClasses
+            self.bucketAnchor = bucketAnchor
+            self.bucketSeconds = bucketSeconds
+        }
+
+        /// Accepted ticks per bucket start, summing to `finish().totalTicks`. A sleep bout is credited only
+        /// once it is judged coherent, so read this after `finish()`.
+        public var acceptedTicksByBucket: [Int: Int] { buckets }
+
+        private func credit(_ ts: Int, _ ticks: Int) {
+            guard bucketSeconds > 0 else { return }
+            let rel = ts - bucketAnchor
+            // Floored division, so a sample before the anchor lands in the bucket below it.
+            let k = rel >= 0 ? rel / bucketSeconds : -((-rel + bucketSeconds - 1) / bucketSeconds)
+            buckets[bucketAnchor + k * bucketSeconds, default: 0] += ticks
         }
 
         /// Kotlin twin: `SleepAwareStepCounter.Accumulator.acceptPage`.
@@ -71,8 +93,8 @@ public enum SleepAwareStepCounter {
                     rejectedImplausible += delta; continue
                 }
                 switch SleepAwareStepCounter.context(current.ts, sessions: sessions) {
-                case 0: flush(); outside += delta
-                case 1: flush(); awake += delta
+                case 0: flush(); outside += delta; credit(current.ts, delta)
+                case 1: flush(); awake += delta; credit(current.ts, delta)
                 default:
                     if let last = pending.last, current.ts - last.ts > maxSecondsBetweenGaitDeltas { flush() }
                     pending.append((current.ts, delta))
@@ -108,7 +130,10 @@ public enum SleepAwareStepCounter {
             let duration = pending.last!.ts - pending.first!.ts
             let coherent = pending.count >= minGaitBoutActiveSamples
                 && duration >= minGaitBoutDurationSeconds && ticks >= minGaitBoutTicks
-            if coherent { sleep += ticks } else { rejectedSleep += ticks }
+            if coherent {
+                sleep += ticks
+                for entry in pending { credit(entry.ts, entry.ticks) }
+            } else { rejectedSleep += ticks }
             pending.removeAll(keepingCapacity: true)
         }
     }

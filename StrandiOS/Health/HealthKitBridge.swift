@@ -879,7 +879,8 @@ final class HealthKitBridge: ObservableObject {
         await attempt { try await writeVitals(whoopStore: whoopStore, days: days, sessions: sessions, holdingDays: openDays) }
         await attempt { try await writeSleep(sessions: sessions) }
         await attempt { try await writeHeartRate(fromTs: fromTs, nowTs: nowTs) }
-        await attempt { try await writeSteps(fromTs: fromTs, nowTs: nowTs) }
+        // ALL detected nights, including one still open: the tile rejects isolated in-bed motion in it too.
+        await attempt { try await writeSteps(fromTs: fromTs, nowTs: nowTs, sleeps: Array(sleepsByStart.values)) }
         await attempt { try await writeWorkouts(whoopStore: whoopStore, fromTs: fromTs, toTs: nowTs) }
         if let firstError { throw firstError }
     }
@@ -1194,9 +1195,9 @@ final class HealthKitBridge: ObservableObject {
     ///
     /// Every run deletes OUR step samples in the 14-day window (source-scoped + date range, like HR)
     /// and rewrites them, so a late strap offload reconciles without duplicates. Strap steps are an
-    /// estimate (`StepsCounter`), scaled by the calibrated ticks-per-step. NOOP's own Health reads
+    /// estimate (`SleepAwareStepCounter`, the tile's counter), scaled by the calibrated ticks-per-step. NOOP's own Health reads
     /// exclude its own samples (`notNoopAuthored`), so nothing written here feeds back in.
-    private func writeSteps(fromTs: Int, nowTs: Int) async throws {
+    private func writeSteps(fromTs: Int, nowTs: Int, sleeps: [CachedSleepSession]) async throws {
         guard let type = HKQuantityType.quantityType(forIdentifier: .stepCount),
               store.authorizationStatus(for: type) == .sharingAuthorized else { return }
         // Hour buckets sit on HealthKit's grid: whole hours from the local midnight that starts the window.
@@ -1206,7 +1207,14 @@ final class HealthKitBridge: ObservableObject {
 
         // Nothing to write (4.0, or no offload yet) returns BEFORE the delete, so a store that failed to
         // open can't wipe what an earlier run wrote.
-        let strapTicks = await repo.strapStepTicksByHour(anchor: anchor, from: fromTs, to: nowTs)
+        // The tile's sleep context, minus manual-edit and recovered-boundary refinements it also applies.
+        let sleepContexts = sleeps.map {
+            SleepSession(start: $0.effectiveStartTs, end: $0.endTs, efficiency: $0.efficiency ?? 0,
+                         stages: AnalyticsEngine.decodeStages($0.stagesJSON), restingHR: $0.restingHr,
+                         avgHRV: $0.avgHrv)
+        }
+        let strapTicks = await repo.strapStepTicksByHour(anchor: anchor, from: fromTs, to: nowTs,
+                                                         sleepSessions: sleepContexts)
         guard !strapTicks.isEmpty else { return }
 
         // `profile.stepTicksPerStep`, read from the same defaults key: the bridge has no Profile. The clamp
