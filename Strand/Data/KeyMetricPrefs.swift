@@ -53,9 +53,10 @@ enum KeyMetric: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The original, hard-coded grid order — the default when the user hasn't customised the layout.
+    /// The grid shown when the user hasn't customised the layout. Charge and Effort are left out because
+    /// the rings above already show them; the editor can add them back.
     static let defaultOrder: [KeyMetric] = [
-        .charge, .effort, .rest, .hrv, .restingHr,
+        .rest, .hrv, .restingHr,
         .bloodOxygen, .respiratory, .steps, .weight, .calories,
     ]
 }

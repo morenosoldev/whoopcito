@@ -2615,7 +2615,9 @@ private struct SleepFreshnessNote: View {
             hasCurrentNight: current,
             morningReady: calendar.component(.hour, from: now) >= 6,
             syncing: live.backfilling,
-            calculating: intelligence.computing || calculationQueued,
+            // Between midnight and the 04:00 day rollover there is no new night to calculate yet.
+            calculating: (intelligence.computing || calculationQueued)
+                && calendar.component(.hour, from: now) >= 4,
             syncedSinceDayStart: (live.lastSyncedAt ?? 0) >= start.timeIntervalSince1970,
             syncFailed: live.lastSyncError != nil
         )

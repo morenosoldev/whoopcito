@@ -267,7 +267,7 @@ struct LiveView: View {
     }
 
     private var connectionModeColor: Color {
-        if (activeConnection && live.encryptedBond) || ringStreaming { return StrandPalette.accent }
+        if (activeConnection && live.encryptedBond) || ringStreaming { return StrandPalette.statusPositive }
         if activeConnection || live.connected { return StrandPalette.statusWarning }
         return StrandPalette.metricRose
     }
@@ -1132,7 +1132,7 @@ private struct LiveSignalTrustRail: View {
     }
 
     private var connectionModeColor: Color {
-        if (activeConnection && live.encryptedBond) || ringStreaming { return StrandPalette.accent }
+        if (activeConnection && live.encryptedBond) || ringStreaming { return StrandPalette.statusPositive }
         if activeConnection || live.connected { return StrandPalette.statusWarning }
         return StrandPalette.metricRose
     }
@@ -1141,7 +1141,7 @@ private struct LiveSignalTrustRail: View {
         guard let pct = activeBatteryPct.map({ Double($0) }) else { return StrandPalette.textTertiary }
         if pct <= 15 { return StrandPalette.metricRose }
         if pct <= 30 { return StrandPalette.statusWarning }
-        return StrandPalette.accent
+        return StrandPalette.statusPositive
     }
 
     private var rollingRMSSD: Double? {

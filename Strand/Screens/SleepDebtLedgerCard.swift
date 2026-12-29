@@ -89,7 +89,7 @@ struct SleepDebtLedgerCard: View {
                     let h = max(2, frac * (midY - 2))
                     let x = slot * CGFloat(i) + slot / 2
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(d >= 0 ? StrandPalette.accent : StrandPalette.metricRose)
+                        .fill(d >= 0 ? StrandPalette.statusPositive : StrandPalette.metricRose)
                         .frame(width: barW, height: h)
                         // Surplus grows upward from the centre, deficit downward.
                         .position(x: x, y: d >= 0 ? midY - h / 2 : midY + h / 2)

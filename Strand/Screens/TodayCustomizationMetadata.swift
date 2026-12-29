@@ -60,7 +60,7 @@ extension KeyMetric {
         case .rest, .hrv: return StrandPalette.metricPurple
         case .restingHr: return StrandPalette.metricRose
         case .bloodOxygen, .steps: return StrandPalette.metricCyan
-        case .respiratory, .weight: return StrandPalette.accent
+        case .respiratory, .weight: return StrandPalette.metricCyan
         case .calories, .skinTemp: return StrandPalette.metricAmber
         }
     }
@@ -69,7 +69,7 @@ extension KeyMetric {
 extension DashboardCard {
     var customizationTint: Color {
         switch self {
-        case .stress, .respiratory: return StrandPalette.accent
+        case .stress, .respiratory: return StrandPalette.metricCyan
         case .fitnessAge: return StrandPalette.chargeColor
         case .vo2max: return StrandPalette.chargeColor
         case .vitality, .hrv: return StrandPalette.metricPurple
