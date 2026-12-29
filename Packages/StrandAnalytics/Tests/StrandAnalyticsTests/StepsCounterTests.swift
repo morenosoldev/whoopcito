@@ -74,4 +74,35 @@ final class StepsCounterTests: XCTestCase {
             step(0, 100), step(10, 140), step(20, 170),
         ]), 70)
     }
+
+    // MARK: ticksPerBucket — the per-hour split behind the Apple Health step write-back
+
+    func testBucketsSplitIncrementsByTheLaterSamplesHourAndSumToTheWindowTotal() {
+        // 3590->3595 (+10) ends in hour 0; 3595->3600 (+5) and 3600->3610 (+20) end in hour 3600.
+        let samples = [step(3590, 100), step(3595, 110), step(3600, 115), step(3610, 135)]
+        XCTAssertEqual(StepsCounter.ticksPerBucket(samples, anchor: 0, bucketSeconds: 3600), [0: 10, 3600: 25])
+        XCTAssertEqual(StepsCounter.stepsInWindow(samples), 35)
+    }
+
+    func testBucketsKeepTheClassedWindowRules() {
+        // Only walk/run increments count once any sample is classed; still (0) is dropped.
+        let samples = [step(0, 100, 0), step(10, 140, 1), step(20, 170, 2), step(30, 171, 0)]
+        XCTAssertEqual(StepsCounter.ticksPerBucket(samples, anchor: 0, bucketSeconds: 3600), [0: 70])
+        XCTAssertEqual(StepsCounter.stepsInWindow(samples), 70)
+    }
+
+    func testBucketsAreWrapAware() {
+        XCTAssertEqual(StepsCounter.ticksPerBucket([step(3590, 65_530), step(3595, 4)],
+                                                   anchor: 0, bucketSeconds: 3600), [0: 10])
+    }
+
+    func testBucketBeforeTheAnchorFloorsToTheBucketBelow() {
+        XCTAssertEqual(StepsCounter.ticksPerBucket([step(7190, 100), step(7195, 110)],
+                                                   anchor: 7200, bucketSeconds: 3600), [3600: 10])
+    }
+
+    func testBucketsAreEmptyWithoutTwoSamplesOrAWidth() {
+        XCTAssertTrue(StepsCounter.ticksPerBucket([step(0, 100)], anchor: 0, bucketSeconds: 3600).isEmpty)
+        XCTAssertTrue(StepsCounter.ticksPerBucket([step(0, 100), step(5, 110)], anchor: 0, bucketSeconds: 0).isEmpty)
+    }
 }

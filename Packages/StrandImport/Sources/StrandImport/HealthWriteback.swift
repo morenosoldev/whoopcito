@@ -218,6 +218,11 @@ public enum HealthWriteback {
         appleHealthExternalUUID(kind: "workout", identity: "\(startTs)")
     }
 
+    /// The strap-steps key: `noop:steps:<hourStartTs>`.
+    public static func appleHealthStepsKey(hourStartTs: Int) -> String {
+        appleHealthExternalUUID(kind: "steps", identity: "\(hourStartTs)")
+    }
+
     // MARK: - #1503 stranded-records sweep completion tracking
     //
     // The one-off sweep that clears Apple Health records written under the OLD device-id-keyed

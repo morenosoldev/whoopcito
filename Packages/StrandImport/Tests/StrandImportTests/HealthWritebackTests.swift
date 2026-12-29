@@ -354,4 +354,8 @@ final class HealthWritebackTests: XCTestCase {
         XCTAssertTrue(HealthWriteback.nightIsStillOpen(endTs: 1_000, newestHeartRateTs: 1_000, now: 1_000 + 2 * 3_600 - 1))
         XCTAssertFalse(HealthWriteback.nightIsStillOpen(endTs: 1_000, newestHeartRateTs: 1_000, now: 1_000 + 2 * 3_600))
     }
+
+    func testStepKey() {
+        XCTAssertEqual(HealthWriteback.appleHealthStepsKey(hourStartTs: 1_700_000_000), "noop:steps:1700000000")
+    }
 }

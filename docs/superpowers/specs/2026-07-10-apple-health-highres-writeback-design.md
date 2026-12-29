@@ -29,8 +29,15 @@ workouts.
 - **Skin temperature** — NOOP stores only a deviation from baseline (`skinTempDevC`), not absolute
   °C; `appleSleepingWristTemperature` is not third-party-writable and writing a fabricated absolute
   `bodyTemperature` would be dishonest data.
-- **Daily steps / active-kcal estimates** — approximate HR-only estimates that would double-count
-  against the phone/watch in Activity totals. Honest energy goes on the workouts.
+- **Active-kcal daily estimate** — an approximate HR-only estimate that would double-count against the
+  phone/watch in Activity totals. Honest energy goes on the workouts.
+- **Steps as a daily total** — same double-counting problem. The strap's step estimate (5.0/MG counter
+  only) is instead written as one sample per hour, unconditionally. NOOP does not detect overlap with the
+  phone or a watch: Health counts only the highest-priority source for any stretch of time, so the user
+  puts NOOP first under Steps > Data Sources & Access (an app cannot set that order). Every run deletes
+  and rewrites NOOP's own step samples in the 14-day window. Our own samples are excluded from the Health
+  reads, so they never feed back in as "apple-health" steps. Android still skips steps (#528). iOS only
+  until a Health Connect equivalent exists.
 
 ## Authorization migration
 

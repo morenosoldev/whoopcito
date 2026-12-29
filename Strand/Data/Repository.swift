@@ -1358,6 +1358,31 @@ final class Repository: ObservableObject {
         return nil
     }
 
+    /// Raw strap step TICKS per hour over `[from, to]`, keyed by hour-start ts on the grid `anchor + k * 3600`
+    /// (so the caller can match HealthKit's local-midnight-anchored hourly buckets). Read in 24 h chunks
+    /// because `stepSamples` is capped and a 14-day 1 Hz window would overrun it; within a chunk the FIRST id
+    /// with a countable window wins and ids are never merged, exactly as in `strapStepTicks`. The one
+    /// increment that straddles a chunk edge is dropped, which can only undercount. Empty when no strap
+    /// counter covers the window (a WHOOP 4.0, or a 5/MG that hasn't offloaded it yet).
+    func strapStepTicksByHour(anchor: Int, from: Int, to: Int) async -> [Int: Int] {
+        guard let store = await ensureStore() else { return [:] }
+        var byHour: [Int: Int] = [:]
+        var lo = from
+        while lo < to {
+            let hi = min(lo + 86_400, to)
+            for id in importedReadIds {   // active strap FIRST
+                let samples = (try? await store.stepSamples(deviceId: id, from: lo, to: hi, limit: 200_000)) ?? []
+                let ticks = StepsCounter.ticksPerBucket(samples, anchor: anchor, bucketSeconds: 3600)
+                if !ticks.isEmpty {
+                    for (hour, n) in ticks { byHour[hour, default: 0] += n }
+                    break
+                }
+            }
+            lo = hi
+        }
+        return byHour
+    }
+
     /// Pure pick of the latest classed activity across the union's per-id step lists: the non-nil
     /// `activityClass` on the sample with the greatest ts, resolving a ts tie in favour of the FIRST list (the
     /// active strap, mirroring the union's active-wins rule). Static + pure so it's unit-testable without a

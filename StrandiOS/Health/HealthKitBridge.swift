@@ -107,6 +107,7 @@ final class HealthKitBridge: ObservableObject {
     private var writeTypes: Set<HKSampleType> {
         var s = Set<HKSampleType>()
         for id in HealthKitBridge.quantityWriteIds + HealthKitBridge.highResQuantityWriteIds
+            + HealthKitBridge.stepWriteIds
             where !HealthKitBridge.writeDenied.contains(id) {
             if let t = HKObjectType.quantityType(forIdentifier: id) { s.insert(t) }
         }
@@ -156,6 +157,9 @@ final class HealthKitBridge: ObservableObject {
     private static let highResQuantityWriteIds: [HKQuantityTypeIdentifier] = [
         .heartRate, .activeEnergyBurned, .distanceWalkingRunning, .distanceCycling
     ]
+    // The strap's step estimate (`writeSteps`). Its own list because it is the one share type whose data
+    // overlaps what Health already holds, and is resolved by the user's Health source priority.
+    private static let stepWriteIds: [HKQuantityTypeIdentifier] = [.stepCount]
 
     // MARK: - Authorization
 
@@ -875,6 +879,7 @@ final class HealthKitBridge: ObservableObject {
         await attempt { try await writeVitals(whoopStore: whoopStore, days: days, sessions: sessions, holdingDays: openDays) }
         await attempt { try await writeSleep(sessions: sessions) }
         await attempt { try await writeHeartRate(fromTs: fromTs, nowTs: nowTs) }
+        await attempt { try await writeSteps(fromTs: fromTs, nowTs: nowTs) }
         await attempt { try await writeWorkouts(whoopStore: whoopStore, fromTs: fromTs, toTs: nowTs) }
         if let firstError { throw firstError }
     }
@@ -1179,6 +1184,56 @@ final class HealthKitBridge: ObservableObject {
             lastSaved = max(lastSaved, chunkTs.last ?? lastSaved)
             UserDefaults.standard.set(lastSaved, forKey: hrWriteCursorKey)
         }
+    }
+
+    /// Write the strap's hourly step estimate into Health, one sample per hour, regardless of what other
+    /// sources recorded. NOOP does NOT try to avoid overlap with the phone or a watch: Health resolves
+    /// overlapping step samples by source priority (Health > Steps > Data Sources & Access), counting
+    /// only the highest-priority source for any stretch of time. The user puts NOOP first there, once;
+    /// an app cannot set that order. Until they do, Health may add the strap's steps to the phone's.
+    ///
+    /// Every run deletes OUR step samples in the 14-day window (source-scoped + date range, like HR)
+    /// and rewrites them, so a late strap offload reconciles without duplicates. Strap steps are an
+    /// estimate (`StepsCounter`), scaled by the calibrated ticks-per-step. NOOP's own Health reads
+    /// exclude its own samples (`notNoopAuthored`), so nothing written here feeds back in.
+    private func writeSteps(fromTs: Int, nowTs: Int) async throws {
+        guard let type = HKQuantityType.quantityType(forIdentifier: .stepCount),
+              store.authorizationStatus(for: type) == .sharingAuthorized else { return }
+        // Hour buckets sit on HealthKit's grid: whole hours from the local midnight that starts the window.
+        let anchorDate = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(fromTs)))
+        let anchor = Int(anchorDate.timeIntervalSince1970)
+        let endDate = Date(timeIntervalSince1970: TimeInterval(nowTs))
+
+        // Nothing to write (4.0, or no offload yet) returns BEFORE the delete, so a store that failed to
+        // open can't wipe what an earlier run wrote.
+        let strapTicks = await repo.strapStepTicksByHour(anchor: anchor, from: fromTs, to: nowTs)
+        guard !strapTicks.isEmpty else { return }
+
+        // `profile.stepTicksPerStep`, read from the same defaults key: the bridge has no Profile. The clamp
+        // matches Profile's (floor 0.5) and `analyzeDay`'s division, so Health agrees with the Steps tile.
+        let ticksPerStep = max(UserDefaults.standard.object(forKey: "profile.stepTicksPerStep") as? Double ?? 1.0, 0.5)
+        let plan = strapTicks
+            .map { (ts: $0.key, steps: Int((Double($0.value) / ticksPerStep).rounded())) }
+            .filter { $0.steps > 0 }
+            .sorted { $0.ts < $1.ts }
+
+        let pred = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(from: HKSource.default()),
+            HKQuery.predicateForSamples(withStart: anchorDate, end: endDate.addingTimeInterval(60), options: []),
+        ])
+        _ = try? await store.deleteObjects(of: type, predicate: pred)
+
+        let samples = plan.map { hour -> HKQuantitySample in
+            let start = Date(timeIntervalSince1970: TimeInterval(hour.ts))
+            // Clamped so the in-progress hour can't end in the future (HealthKit rejects future-dated samples).
+            let end = Date(timeIntervalSince1970: TimeInterval(min(hour.ts + 3600, nowTs)))
+            return HKQuantitySample(type: type,
+                                    quantity: HKQuantity(unit: .count(), doubleValue: Double(hour.steps)),
+                                    start: start, end: max(start, end),
+                                    metadata: [HKMetadataKeyExternalUUID:
+                                                HealthWriteback.appleHealthStepsKey(hourStartTs: hour.ts)])
+        }
+        if !samples.isEmpty { try await store.save(samples) }
     }
 
     /// Write strap-detected and manual workouts into Health via `HKWorkoutBuilder`, with an
