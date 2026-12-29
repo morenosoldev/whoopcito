@@ -1,6 +1,8 @@
 # Whoopcito: build upstream NOOP's iOS app (NOOPiOS + widgets + watch app) under our own bundle
 # IDs and upload it to TestFlight. Run from the Actions tab or: gh workflow run testflight.yml
 #
+# Also runs on every push to main that touches the iOS app (see the push filter below).
+#
 # Setup (repo Settings → Secrets and variables → Actions):
 #   secrets  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect API key (Admin role)
 #   vars     APPLE_TEAM_ID                            developer team ID
@@ -13,6 +15,17 @@ name: TestFlight
 
 on:
   workflow_dispatch:
+  # Every push to main that changes the iOS app uploads a build. Docs, Android and tooling-only
+  # commits don't. Manual runs above ignore the filter.
+  push:
+    branches: [main]
+    paths:
+      - 'Strand/**'
+      - 'StrandiOS*/**'
+      - 'NOOPWatch*/**'
+      - 'Packages/**'
+      - 'project.yml'
+      - '.github/workflows/testflight.yml'
 
 concurrency:
   group: testflight
