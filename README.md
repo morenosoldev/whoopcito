@@ -536,6 +536,27 @@ Every arrow stays on your machine.
 
 ---
 
+## Duo (Pulso, iOS)
+
+Pulso is a private fork for two people, and Duo is the one deliberate exception to the offline, no-cloud
+rule described elsewhere in this README.
+
+- **What is shared:** your chosen name and your daily recovery, strain and sleep scores for today and
+  yesterday. Days already sent stay in your zone until you stop. Never raw heart rate, location or journal.
+- **How:** Apple CloudKit sharing. No server of ours, no third party, no analytics. Scores are stored in
+  CloudKit encrypted fields, and each person's data sits in their own iCloud private database.
+- **Consent:** off until you turn it on. Invites are limited to the people you invite. **Stop sharing**
+  deletes your shared data from iCloud.
+
+### Setup (once)
+
+1. [Apple Developer portal](https://developer.apple.com/account/resources): create the iCloud container
+   `iCloud.<IOS_BUNDLE_ID>`, then on the app ID `<IOS_BUNDLE_ID>` enable **iCloud** (CloudKit) and assign it.
+2. [CloudKit Console](https://icloud.developer.apple.com): open the container, Development environment,
+   **Import Schema**, and pick `cloudkit/schema.ckdb`.
+3. Still in Development, check that the record types list both `DuoDay` and `cloudkit.share`.
+4. **Deploy Schema Changes** to Production. TestFlight builds only use Production.
+
 ## Privacy
 
 **Offline by default.** NOOP has no server, no telemetry, and no account. Your strap data, imports,

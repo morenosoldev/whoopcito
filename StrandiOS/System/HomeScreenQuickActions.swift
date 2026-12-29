@@ -1,4 +1,5 @@
 #if os(iOS)
+import CloudKit
 import StrandAnalytics
 import SwiftUI
 import UIKit
@@ -151,9 +152,18 @@ final class HomeScreenQuickActionSceneDelegate: NSObject, UIWindowSceneDelegate,
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions
     ) {
+        // An invite link that cold-launches the app arrives here, not in the callback below.
+        if let metadata = connectionOptions.cloudKitShareMetadata {
+            DuoController.shared.accept(metadata)
+        }
         if let shortcutItem = connectionOptions.shortcutItem {
             pendingAction = HomeScreenQuickAction(shortcutItem: shortcutItem)
         }
+    }
+
+    func windowScene(_ windowScene: UIWindowScene,
+                     userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
+        DuoController.shared.accept(cloudKitShareMetadata)
     }
 
     func windowScene(

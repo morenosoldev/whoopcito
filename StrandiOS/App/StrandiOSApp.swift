@@ -93,6 +93,8 @@ struct StrandiOSApp: App {
         })
         // Settings → "Keep screen on while syncing". Wired once here, not as another modifier on `body`.
         SyncKeepAwake.shared.attach(to: model.live)
+        // Duo: publishes and fetches on its own triggers, so `body` needs no more modifiers.
+        DuoController.shared.attach(to: model)
         // The strap-sync Live Activity (Lock Screen + Dynamic Island). Same placement, same reason — and
         // it must also run in a process the Sync Strap shortcut launched with no scene.
         SyncLiveActivityController.shared.attach(to: model.live)
